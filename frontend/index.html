@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AquaIntel – Smart Water Protection</title>
+    <script src="https://cdn-tailwindcss.vercel.app/"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #1E202B;
+            --bg-card: #2A2D3A;
+            --text-primary: #FFFFFF;
+            --text-secondary: #A9A9B2;
+            --font-family: 'Poppins', sans-serif;
+            
+            /* NEON ACCENT COLORS */
+            --neon-blue: #00c6ff;
+            --neon-green: #00ff87;
+            --accent-gradient: linear-gradient(90deg, var(--neon-blue), var(--neon-green));
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes fadeOut {
+            from { opacity: 1; transform: translateY(0); }
+            to { opacity: 0; transform: translateY(-10px); }
+        }
+        
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* CARD STYLING with NEON HOVER */
+        .card-border-wrap {
+             border-radius: 16px;
+             transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+        }
+        .card-border-wrap:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 30px rgba(0, 198, 255, 0.2); /* Neon Blue Glow */
+        }
+        .card-bg {
+            background-color: var(--bg-card);
+            border-radius: 16px;
+        }
+        
+        /* BUTTON STYLING with GRADIENT */
+        .btn-primary, button[type="submit"], .splash-button {
+            background-image: var(--accent-gradient);
+            background-size: 200% auto;
+            color: var(--bg-primary) !important; /* Ensure text is dark on gradient */
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            transition: background-position 0.4s ease, transform 0.2s ease;
+        }
+         .btn-primary:hover, button[type="submit"]:hover, .splash-button:hover {
+            background-position: right center; /* Animate gradient on hover */
+            transform: scale(1.03);
+         }
+
+        /* INPUT STYLING */
+        input, textarea, select {
+            background-color: var(--bg-card) !important;
+            border: 1px solid #475569 !important;
+            color: var(--text-primary) !important;
+            border-radius: 8px !important;
+            transition: all 0.2s ease-in-out;
+        }
+        input:focus, textarea:focus, select:focus {
+            outline: none !important;
+            border-color: var(--neon-blue) !important;
+            box-shadow: 0 0 0 2px rgba(0, 198, 255, 0.4);
+        }
+        input::placeholder, textarea::placeholder { color: var(--text-secondary); }
+
+        /* AUTH TABS */
+        .auth-tab { 
+            cursor: pointer; 
+            padding: 0.75rem 1rem; 
+            border-bottom: 3px solid transparent; 
+            color: var(--text-secondary); 
+            transition: all 0.2s ease-in-out; 
+        }
+        .auth-tab:hover { color: var(--text-primary); }
+        .auth-tab.active { 
+            font-weight: 600;
+            border-bottom-color: var(--neon-blue); 
+            color: var(--neon-blue);
+        }
+
+        /* DASHBOARD NAVIGATION with GRADIENT */
+        .dashboard-nav-link { 
+            display: flex; 
+            align-items: center; 
+            padding: 0.75rem 1.25rem;
+            color: var(--text-secondary); 
+            transition: all 0.2s ease-in-out; 
+            border-radius: 8px;
+            font-weight: 500;
+        }
+        .dashboard-nav-link:hover { 
+            background-color: rgba(255, 255, 255, 0.05); 
+            color: var(--text-primary); 
+        }
+        .dashboard-nav-link.active {
+            font-weight: 600;
+            background-image: var(--accent-gradient);
+            color: var(--bg-primary) !important;
+        }
+
+        /* Neutralize old color classes */
+        .text-citizen, .text-authority, .text-admin { color: var(--text-primary); }
+        h1.text-citizen, h1.text-authority, h1.text-admin { color: var(--text-primary); } 
+
+        /* Page Transitions (Functionality kept) */
+        .page { display: none; }
+        .page.is-active { display: flex; animation: fadeIn 0.5s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
+        .page.is-hiding { display: flex; animation: fadeOut 0.3s cubic-bezier(0.5, 0, 0.75, 0) forwards; }
+
+        .dashboard-section { display: none; }
+        .dashboard-section.active { display: block; animation: fadeIn 0.5s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
+
+        .auth-form { display: none; }
+        .auth-form.active { display: block; animation: fadeIn 0.4s ease-in-out forwards; }
+
+        /* Map & Modal Styling */
+        .hotspotMap { height: 400px; width: 100%; border-radius: 12px; }
+        .leaflet-tile { filter: grayscale(100%) invert(90%) contrast(80%); }
+        #modal-backdrop { display: none; }
+        #modal-backdrop.active { display: flex; }
+    </style>
+</head>
+<body class="text-slate-200">
+
+    <div id="app" class="max-w-full min-h-screen">
+
+        <section id="splashPage" class="page min-h-screen flex-col items-center justify-center text-center p-6 bg-gradient-to-br from-[#1E202B] to-[#111218]">
+            <div class="text-center">
+                <h1 class="text-5xl md:text-6xl font-bold text-white">AquaIntel</h1>
+                <p class="text-lg md:text-xl mt-3 text-slate-300">Smart Protection from Water-Borne Diseases</p>
+                <button onclick="showPage('languagePage')" class="splash-button mt-12 py-3 px-8 shadow-lg">Get Started</button>
+            </div>
+        </section>
+
+        <section id="languagePage" class="page hidden min-h-screen flex-col items-center justify-center p-6 relative">
+            <button onclick="showPage('splashPage')" class="absolute top-8 left-8 text-gray-300 hover:text-white" aria-label="Go back to splash screen">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left-circle"><circle cx="12" cy="12" r="10"/><path d="M16 12H8"/><path d="m12 8-4 4 4 4"/></svg>
+            </button>
+            <div class="w-full max-w-sm text-center">
+                <h2 class="text-3xl font-bold mb-8 text-white">Select Your Language</h2>
+                <div class="space-y-4">
+                    <div class="card-border-wrap"><button onclick="showPage('rolePage')" class="w-full text-left card-bg p-4 shadow transition-transform"><span class="text-lg font-semibold text-slate-200">English</span></button></div>
+                    <div class="card-border-wrap"><button onclick="showPage('rolePage')" class="w-full text-left card-bg p-4 shadow transition-transform"><span class="text-lg font-semibold text-slate-200">हिन्दी (Hindi)</span></button></div>
+                    <div class="card-border-wrap"><button onclick="showPage('rolePage')" class="w-full text-left card-bg p-4 shadow transition-transform"><span class="text-lg font-semibold text-slate-200">Gondi (Tribal Language)</span></button></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="rolePage" class="page hidden min-h-screen flex-col items-center justify-center p-6 relative">
+            <button onclick="showPage('languagePage')" class="absolute top-8 left-8 text-gray-300 hover:text-white" aria-label="Go back to language selection">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left-circle"><circle cx="12" cy="12" r="10"/><path d="M16 12H8"/><path d="m12 8-4 4 4 4"/></svg>
+            </button>
+            <div class="w-full max-w-5xl text-center">
+                <h2 class="text-3xl font-bold mb-8 text-white">Who are you?</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div class="card-border-wrap"><div onclick="showPage('citizenAuthPage')" class="cursor-pointer card-bg h-full p-8 shadow-lg transition-all text-center"><svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--neon-blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users-2 mx-auto mb-4"><path d="M14 19a4 4 0 0 0-8 0"/><path d="M10.3 20.3a2.4 2.4 0 0 1 3.4 0"/><circle cx="10" cy="10" r="4"/><path d="m18 21-1.4-1.4"/><path d="m22 17-1.4-1.4"/><circle cx="18" cy="8" r="4"/><path d="M14.2 11.8a2.4 2.4 0 0 0 3.6 0"/></svg><h3 class="text-xl font-bold text-slate-100">Citizen</h3><p class="text-slate-400 mt-2">Report symptoms and get water safety alerts.</p></div></div>
+                    <div class="card-border-wrap"><div onclick="showPage('authorityAuthPage')" class="cursor-pointer card-bg h-full p-8 shadow-lg transition-all text-center"><svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--neon-green)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield-check mx-auto mb-4"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg><h3 class="text-xl font-bold text-slate-100">Health Authority</h3><p class="text-slate-400 mt-2">View predictions, maps, and citizen reports.</p></div></div>
+                    <div class="card-border-wrap"><div onclick="showPage('adminAuthPage')" class="cursor-pointer card-bg h-full p-8 shadow-lg transition-all text-center"><svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-cog mx-auto mb-4"><circle cx="18" cy="15" r="3"/><circle cx="9" cy="7" r="4"/><path d="M10.3 14.21a7 7 0 0 0-8.6 0"/><path d="M21.7 19.49a2 2 0 0 0-2.2-2.2"/><path d="M15.2 21.17a2 2 0 0 0-2.2 2.2"/></svg><h3 class="text-xl font-bold text-slate-100">Admin</h3><p class="text-slate-400 mt-2">Manage users, content, and system models.</p></div></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="citizenAuthPage" class="page hidden min-h-screen flex-col items-center justify-center p-6">
+            <div class="w-full max-w-md card-border-wrap">
+                <div class="card-bg p-8 shadow-md relative">
+                    <button onclick="showPage('rolePage')" class="absolute top-4 left-4 text-slate-400 hover:text-white" aria-label="Go back to role selection"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+                    <div class="flex border-b border-slate-700 mb-6 justify-center"><div id="citizenLoginTab" class="auth-tab active" onclick="switchAuthForm('citizen', 'login')">Login</div><div id="citizenSignupTab" class="auth-tab" onclick="switchAuthForm('citizen', 'signup')">Sign Up</div></div>
+                    <form id="citizenLoginForm" onsubmit="event.preventDefault(); handleLogin('citizen', this);" class="auth-form active"><h2 class="text-2xl font-bold text-center text-white mb-6">Citizen Login</h2><div class="mb-4"><label class="block text-slate-300 font-semibold mb-2">Phone Number</label><input name="phoneNumber" type="tel" placeholder="+911234567890" class="w-full px-4 py-2" required></div><div class="mb-6"><label class="block text-slate-300 font-semibold mb-2">OTP</label><input type="text" placeholder="1234" class="w-full px-4 py-2" required></div><button type="submit" class="w-full font-bold py-3 px-4">Login</button></form>
+                    <form id="citizenSignupForm" onsubmit="event.preventDefault(); handleSignup('citizen', this);" class="auth-form"><h2 class="text-2xl font-bold text-center text-white mb-6">Citizen Sign Up</h2><div class="space-y-4"><div><label class="block text-slate-300 font-semibold mb-1 text-sm">Full Name</label><input name="fullName" type="text" placeholder="Enter your full name" class="w-full px-4 py-2" required></div><div><label class="block text-slate-300 font-semibold mb-1 text-sm">Phone Number</label><input name="phoneNumber" type="tel" placeholder="Enter your 10-digit mobile number" class="w-full px-4 py-2" required></div><div><label class="block text-slate-300 font-semibold mb-1 text-sm">Aadhar Number</label><input name="aadharNumber" type="text" placeholder="Enter your 12-digit Aadhar number" class="w-full px-4 py-2"></div><div><label class="block text-slate-300 font-semibold mb-1 text-sm">Full Address</label><textarea name="address" placeholder="Village, Block, District" class="w-full px-4 py-2" rows="2"></textarea></div></div><button type="submit" class="w-full font-bold py-3 px-4 mt-6">Request OTP & Sign Up</button></form>
+                </div>
+            </div>
+        </section>
+
+        <section id="authorityAuthPage" class="page hidden min-h-screen flex-col items-center justify-center p-6">
+             <div class="w-full max-w-md card-border-wrap">
+                <div class="card-bg p-8 shadow-md relative">
+                    <button onclick="showPage('rolePage')" class="absolute top-4 left-4 text-slate-400 hover:text-white" aria-label="Go back to role selection"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+                    <div class="flex border-b border-slate-700 mb-6 justify-center"><div id="authorityLoginTab" class="auth-tab active" onclick="switchAuthForm('authority', 'login')">Login</div><div id="authoritySignupTab" class="auth-tab" onclick="switchAuthForm('authority', 'signup')">Sign Up</div></div>
+                    <form id="authorityLoginForm" onsubmit="event.preventDefault(); handleLogin('authority', this);" class="auth-form active"><h2 class="text-2xl font-bold text-center text-white mb-6">Authority Login</h2><div class="mb-4"><label class="block text-slate-300 font-semibold mb-2">Authority ID</label><input name="authorityId" type="text" placeholder="MOH-123" class="w-full px-4 py-2" required></div><div class="mb-6"><label class="block text-slate-300 font-semibold mb-2">Password</label><input name="password" type="password" placeholder="••••••••" class="w-full px-4 py-2" required></div><button type="submit" class="w-full font-bold py-3 px-4">Login</button></form>
+                    <form id="authoritySignupForm" onsubmit="event.preventDefault(); handleSignup('authority', this);" class="auth-form"><h2 class="text-2xl font-bold text-center text-white mb-6">Authority Sign Up</h2><div class="space-y-4"><div><label class="block text-slate-300 font-semibold mb-1 text-sm">Full Name</label><input name="fullName" type="text" placeholder="Dr. Jane Doe" class="w-full px-4 py-2" required></div><div><label class="block text-slate-300 font-semibold mb-1 text-sm">Official Email</label><input name="email" type="email" placeholder="name@gov.in" class="w-full px-4 py-2" required></div><div><label class="block text-slate-300 font-semibold mb-1 text-sm">Employee ID (becomes your login ID)</label><input name="employeeId" type="text" placeholder="Enter your official employee ID" class="w-full px-4 py-2" required></div><div><label class="block text-slate-300 font-semibold mb-1 text-sm">Designation</label><input name="designation" type="text" placeholder="e.g., District Medical Officer" class="w-full px-4 py-2" required></div><div><label class="block text-slate-300 font-semibold mb-1 text-sm">Jurisdiction (District)</label><input name="jurisdiction" type="text" placeholder="e.g., Bangalore Urban" class="w-full px-4 py-2" required></div><div><label class="block text-slate-300 font-semibold mb-1 text-sm">Set Password</label><input name="password" type="password" placeholder="Create a strong password" class="w-full px-4 py-2" required></div></div><button type="submit" class="w-full font-bold py-3 px-4 mt-6">Register</button></form>
+                </div>
+            </div>
+        </section>
+        
+        <section id="adminAuthPage" class="page hidden min-h-screen flex-col items-center justify-center p-6">
+            <div class="w-full max-w-md card-border-wrap">
+                <div class="card-bg p-8 shadow-md relative">
+                    <button onclick="showPage('rolePage')" class="absolute top-4 left-4 text-slate-400 hover:text-white" aria-label="Go back to role selection"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+                    <div class="flex border-b border-slate-700 mb-6 justify-center"><div id="adminLoginTab" class="auth-tab active" onclick="switchAuthForm('admin', 'login')">Login</div><div id="adminSignupTab" class="auth-tab" onclick="switchAuthForm('admin', 'signup')">Sign Up</div></div>
+                    <form id="adminLoginForm" onsubmit="event.preventDefault(); handleLogin('admin', this);" class="auth-form active"><h2 class="text-2xl font-bold text-center text-white mb-6">Admin Login</h2><div class="mb-4"><label class="block text-slate-300 font-semibold mb-2">Admin ID</label><input name="adminId" type="text" placeholder="admin" class="w-full px-4 py-2" required></div><div class="mb-6"><label class="block text-slate-300 font-semibold mb-2">Password</label><input name="password" type="password" placeholder="••••••••" class="w-full px-4 py-2" required></div><button type="submit" class="w-full font-bold py-3 px-4">Login</button></form>
+                    <form id="adminSignupForm" onsubmit="event.preventDefault(); handleSignup('admin', this);" class="auth-form"><h2 class="text-2xl font-bold text-center text-white mb-6">Admin Sign Up</h2><div class="space-y-4"><div><label class="block text-slate-300 font-semibold mb-1 text-sm">Full Name</label><input name="fullName" type="text" placeholder="Enter your full name" class="w-full px-4 py-2" required></div><div><label class="block text-slate-300 font-semibold mb-1 text-sm">Set Admin ID</label><input name="adminId" type="text" placeholder="Create a unique Admin ID" class="w-full px-4 py-2" required></div><div><label class="block text-slate-300 font-semibold mb-1 text-sm">Set Password</label><input name="password" type="password" placeholder="Create a strong password" class="w-full px-4 py-2" required></div></div><button type="submit" class="w-full font-bold py-3 px-4 mt-6">Create Admin Account</button></form>
+                </div>
+            </div>
+        </section>
+
+        <section id="citizenDashboard" class="page hidden min-h-screen flex-col md:flex-row">
+            <nav class="w-full md:w-64 flex-shrink-0 bg-slate-900/50 p-4"><div class="space-y-2"><h1 class="text-2xl font-bold text-white mb-6 px-3">AquaIntel</h1><a href="#" onclick="showDashboardSection('citizen', 'citizenHome')" class="dashboard-nav-link nav-citizen active">Dashboard</a><a href="#" onclick="showDashboardSection('citizen', 'citizenReporter')" class="dashboard-nav-link nav-citizen">Symptom Reporter</a><a href="#" onclick="showDashboardSection('citizen', 'citizenMap')" class="dashboard-nav-link nav-citizen">Outbreak Map</a><a href="#" onclick="showDashboardSection('citizen', 'citizenIncidentReport')" class="dashboard-nav-link nav-citizen">Report an Incident</a><a href="#" onclick="showDashboardSection('citizen', 'citizenNews')" class="dashboard-nav-link nav-citizen">Health News</a><a href="#" onclick="showDashboardSection('citizen', 'citizenGuidance')" class="dashboard-nav-link nav-citizen">Awareness & Guidance</a><a href="#" onclick="showDashboardSection('citizen', 'citizenProfile')" class="dashboard-nav-link nav-citizen">My Profile</a><a href="#" onclick="showDashboardSection('citizen', 'citizenSettings')" class="dashboard-nav-link nav-citizen">Settings</a><div class="pt-4 mt-4 border-t border-slate-700"><button onclick="showPage('rolePage')" class="w-full dashboard-nav-link text-red-400 hover:bg-red-900/50 hover:text-red-300">Logout</button></div></div></nav>
+            <main class="flex-1 p-6 sm:p-8 relative"></main>
+        </section>
+        
+        <section id="authorityDashboard" class="page hidden min-h-screen flex-col md:flex-row">
+             <nav class="w-full md:w-64 flex-shrink-0 bg-slate-900/50 p-4"><div class="p-4 space-y-2"><h1 class="text-2xl font-bold text-white mb-6 px-3">Authority Portal</h1><a href="#" onclick="showDashboardSection('authority', 'authorityHome')" class="dashboard-nav-link nav-authority active">Dashboard</a><a href="#" onclick="showDashboardSection('authority', 'authorityAnalytics')" class="dashboard-nav-link nav-authority">Outbreak Analytics</a><a href="#" onclick="showDashboardSection('authority', 'authorityPredictions')" class="dashboard-nav-link nav-authority">AI Predictions</a><a href="#" onclick="showDashboardSection('authority', 'authorityMap')" class="dashboard-nav-link nav-authority">Hotspot Map</a><a href="#" onclick="showDashboardSection('authority', 'authorityAlerts')" class="dashboard-nav-link nav-authority">Alert Management</a><a href="#" onclick="showDashboardSection('authority', 'authorityReports')" class="dashboard-nav-link nav-authority">Citizen Reports</a><a href="#" onclick="showDashboardSection('authority', 'authorityUpload')" class="dashboard-nav-link nav-authority">Data Upload</a><a href="#" onclick="showDashboardSection('authority', 'authorityReporting')" class="dashboard-nav-link nav-authority">Reporting</a><a href="#" onclick="showDashboardSection('authority', 'authorityProfile')" class="dashboard-nav-link nav-authority">My Profile</a><a href="#" onclick="showDashboardSection('authority', 'authoritySettings')" class="dashboard-nav-link nav-authority">Settings</a><div class="pt-4 mt-4 border-t border-slate-700"><button onclick="showPage('rolePage')" class="w-full dashboard-nav-link text-red-400 hover:bg-red-900/50 hover:text-red-300">Logout</button></div></div></nav>
+            <main class="flex-1 p-6 sm:p-8 relative min-w-0"></main>
+        </section>
+
+        <section id="adminDashboard" class="page hidden min-h-screen flex-col md:flex-row">
+            <nav class="w-full md:w-64 flex-shrink-0 bg-slate-900/50 p-4"><div class="p-4 space-y-2"><h1 class="text-2xl font-bold text-white mb-6 px-3">Admin Panel</h1><a href="#" onclick="showDashboardSection('admin', 'adminHome')" class="dashboard-nav-link nav-admin active">System Health</a><a href="#" onclick="showDashboardSection('admin', 'adminUsers')" class="dashboard-nav-link nav-admin">User Management</a><a href="#" onclick="showDashboardSection('admin', 'adminRequests')" class="dashboard-nav-link nav-admin">Registration Requests</a><a href="#" onclick="showDashboardSection('admin', 'adminContent')" class="dashboard-nav-link nav-admin">Content Moderation</a><a href="#" onclick="showDashboardSection('admin', 'adminSubmissions')" class="dashboard-nav-link nav-admin">Citizen Submissions</a><a href="#" onclick="showDashboardSection('admin', 'adminGovData')" class="dashboard-nav-link nav-admin">Government Data</a><a href="#" onclick="showDashboardSection('admin', 'adminModels')" class="dashboard-nav-link nav-admin">AI/ML Control</a><a href="#" onclick="showDashboardSection('admin', 'adminProfile')" class="dashboard-nav-link nav-admin">My Profile</a><a href="#" onclick="showDashboardSection('admin', 'adminSettings')" class="dashboard-nav-link nav-admin">Settings</a><div class="pt-4 mt-4 border-t border-slate-700"><button onclick="showPage('rolePage')" class="w-full dashboard-nav-link text-red-400 hover:bg-red-900/50 hover:text-red-300">Logout</button></div></div></nav>
+            <main class="flex-1 p-6 sm:p-8 relative"></main>
+        </section>
+
+        <div id="modal-backdrop" class="fixed inset-0 bg-black/70 items-center justify-center p-4 z-50">
+            <div class="w-full max-w-lg card-border-wrap">
+                <div class="card-bg p-6" id="modal-content">
+                    </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Set default chart colors for dark theme
+        Chart.defaults.color = '#cbd5e1';
+        Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.1)';
+        
+        let isPageTransitioning = false;
+        let activePageId = 'splashPage';
+        const API_BASE_URL = 'http://localhost:3000/api';
+
+        function showPage(pageId) {
+            if (isPageTransitioning || pageId === activePageId) return;
+            isPageTransitioning = true;
+            const currentPage = document.getElementById(activePageId);
+            const nextPage = document.getElementById(pageId);
+            if (currentPage) {
+                currentPage.classList.add('is-hiding');
+                const onHideEnd = () => { currentPage.classList.remove('is-active', 'is-hiding'); currentPage.classList.add('hidden'); currentPage.removeEventListener('animationend', onHideEnd); };
+                currentPage.addEventListener('animationend', onHideEnd);
+            }
+            if (nextPage) {
+                nextPage.classList.remove('hidden');
+                setTimeout(() => {
+                    nextPage.classList.add('is-active');
+                    const onShowEnd = () => { isPageTransitioning = false; nextPage.removeEventListener('animationend', onShowEnd); };
+                    nextPage.addEventListener('animationend', onShowEnd);
+                }, 50);
+            } else { isPageTransitioning = false; }
+            activePageId = pageId;
+            window.scrollTo(0, 0);
+            if (pageId === 'citizenDashboard') { document.querySelector('#citizenDashboard main').innerHTML = getCitizenDashboardSections(); showDashboardSection('citizen', 'citizenHome'); }
+            if (pageId === 'authorityDashboard') { document.querySelector('#authorityDashboard main').innerHTML = getAuthorityDashboardSections(); showDashboardSection('authority', 'authorityHome'); }
+            if (pageId === 'adminDashboard') { document.querySelector('#adminDashboard main').innerHTML = getAdminDashboardSections(); showDashboardSection('admin', 'adminHome'); }
+        }
+
+        function showDashboardSection(role, sectionId) {
+            document.querySelectorAll(`#${role}Dashboard .dashboard-section`).forEach(s => s.classList.remove('active'));
+            document.querySelectorAll(`#${role}Dashboard .dashboard-nav-link`).forEach(l => l.classList.remove('active'));
+            const targetSection = document.getElementById(sectionId);
+            if (targetSection) targetSection.classList.add('active');
+            const targetLink = document.querySelector(`#${role}Dashboard a[onclick*="'${sectionId}'"]`);
+            if (targetLink) targetLink.classList.add('active');
+
+            if (sectionId === 'citizenHome') { loadWaterQuality(); }
+            if (sectionId === 'citizenNews') { loadNewsFeed(); }
+            if (sectionId === 'authorityAnalytics' || sectionId === 'adminHome') initOutbreakChart();
+            if (sectionId === 'authorityMap') initAuthorityMap();
+            if (sectionId === 'citizenMap') initCitizenMap();
+        }
+
+        function switchAuthForm(role, formType) {
+            document.getElementById(`${role}LoginTab`).classList.toggle('active', formType === 'login');
+            document.getElementById(`${role}SignupTab`).classList.toggle('active', formType === 'signup');
+            document.getElementById(`${role}LoginForm`).classList.toggle('active', formType === 'login');
+            document.getElementById(`${role}SignupForm`).classList.toggle('active', formType === 'signup');
+        }
+        
+        async function handleSignup(role, form) {
+            const formData = new FormData(form);
+            const data = Object.fromEntries(formData.entries());
+            const endpoint = `${API_BASE_URL}/signup/${role}`;
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                alert(result.message);
+                if (result.success) {
+                    if (role === 'citizen') {
+                        handleLogin(role, form);
+                    } else {
+                        switchAuthForm(role, 'login');
+                    }
+                }
+            } catch (error) {
+                console.error('Signup error:', error);
+                alert('An error occurred during signup.');
+            }
+        }
+
+        async function handleLogin(role, form) {
+            const formData = new FormData(form);
+            const data = Object.fromEntries(formData.entries());
+            const endpoint = `${API_BASE_URL}/login/${role}`;
+            
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showPage(`${role}Dashboard`);
+                } else {
+                    alert('Login failed: ' + result.message);
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                alert('An error occurred during login.');
+            }
+        }
+        
+        document.addEventListener('submit', function(e) {
+            if(e.target && e.target.id === 'symptomChatForm'){
+                e.preventDefault();
+                const input = document.getElementById('symptomInput');
+                const chatBox = document.getElementById('symptomChatBox');
+                if (!input.value.trim()) return;
+                const userSymptoms = input.value;
+                chatBox.innerHTML += `<div class="flex justify-end"><div class="p-3 max-w-xs font-semibold" style="background-color: var(--neon-blue); color: var(--bg-primary); border-radius: 1.5rem 1.5rem 0.25rem 1.5rem;">${userSymptoms}</div></div>`;
+                input.value = '';
+                chatBox.scrollTop = chatBox.scrollHeight;
+
+                const thinkingBubble = `<div class="flex justify-start" id="thinking-bubble"><div class="p-3 max-w-xs" style="background-color: var(--bg-card); color: var(--text-primary); border-radius: 1.5rem 1.5rem 1.5rem 0.25rem;">Thinking...</div></div>`;
+                chatBox.innerHTML += thinkingBubble;
+                chatBox.scrollTop = chatBox.scrollHeight;
+                
+                fetch(`${API_BASE_URL}/predict/symptoms`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ symptoms: userSymptoms })
+                })
+                .then(res => res.json())
+                .then(data => {
+                        document.getElementById('thinking-bubble').remove();
+                        const botBubbleStyle = `style="background-color: var(--bg-card); color: var(--text-primary); border-radius: 1.5rem 1.5rem 1.5rem 0.25rem;"`;
+                        if(data.success) {
+                            chatBox.innerHTML += `<div class="flex justify-start"><div class="p-3 max-w-xs" ${botBubbleStyle}>${data.guidance}</div></div>`;
+                        } else {
+                            chatBox.innerHTML += `<div class="flex justify-start"><div class="p-3 max-w-xs" ${botBubbleStyle}>Sorry, I couldn't process that. Please try again.</div></div>`;
+                        }
+                        chatBox.scrollTop = chatBox.scrollHeight;
+                })
+                .catch(err => {
+                    document.getElementById('thinking-bubble').remove();
+                    console.error(err);
+                });
+            }
+        });
+        
+        function showModal(content) { document.getElementById('modal-content').innerHTML = content; document.getElementById('modal-backdrop').classList.add('active'); }
+        function closeModal() { document.getElementById('modal-backdrop').classList.remove('active'); }
+
+        let authorityMap, citizenMap, outbreakChart;
+        async function initAuthorityMap() { 
+            if (authorityMap) { authorityMap.remove(); authorityMap = null; }
+            authorityMap = L.map('authorityMapContainer').setView([20.5937, 78.9629], 5); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(authorityMap);
+            const response = await fetch(`${API_BASE_URL}/hotspots`);
+            const data = await response.json();
+            if(data.success) {
+                data.hotspots.forEach(spot => {
+                    const color = spot.risk === 'high' ? 'red' : 'orange';
+                    L.circle([spot.lat, spot.lon], { color: color, fillColor: color, fillOpacity: 0.5, radius: spot.cases * 500 }).addTo(authorityMap).bindPopup(`<b>${spot.disease} Hotspot</b><br>${spot.cases} cases/100k`);
+                });
+            }
+        }
+        async function initCitizenMap() { 
+            if (citizenMap) { citizenMap.remove(); citizenMap = null; }
+            citizenMap = L.map('citizenMapContainer').setView([20.5937, 78.9629], 5); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(citizenMap);
+            const response = await fetch(`${API_BASE_URL}/hotspots`);
+            const data = await response.json();
+            if(data.success) {
+                data.hotspots.forEach(spot => {
+                    const color = spot.risk === 'high' ? 'red' : 'orange';
+                    L.circle([spot.lat, spot.lon], { color: color, fillColor: color, fillOpacity: 0.5, radius: spot.cases * 500 }).addTo(citizenMap).bindPopup(`<b>${spot.disease} Hotspot</b><br>Elevated risk in this area.`);
+                });
+            }
+        }
+        function initOutbreakChart(canvasId = 'outbreakChart') { const ctx = document.getElementById(canvasId)?.getContext('2d'); if (!ctx) return; if(outbreakChart) outbreakChart.destroy(); outbreakChart = new Chart(ctx, { type: 'bar', data: { labels: ['District A', 'District B', 'District C', 'District D'], datasets: [{ label: 'Outbreak Risk Level (%)', data: [85, 45, 60, 20], backgroundColor: ['rgba(239, 68, 68, 0.6)', 'rgba(245, 158, 11, 0.6)', 'rgba(245, 158, 11, 0.6)', 'rgba(34, 197, 94, 0.6)'], borderColor: ['#ef4444', '#f59e0b', '#f59e0b', '#22c55e'], borderWidth: 1 }] }, options: { scales: { y: { beginAtZero: true, max: 100, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.1)' } }, x: { ticks: { color: '#94a3b8' }, grid: { display: false } } }, responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, title: { display: true, text: 'Predicted Outbreak Risk by District', color: '#e2e8f0', font: {size: 16} } } } }); }
+        
+        async function loadWaterQuality() {
+            const container = document.getElementById('water-quality-status');
+            if (!container) return;
+            try {
+                const response = await fetch(`${API_BASE_URL}/predict/water-quality`);
+                const data = await response.json();
+                if (data.success) {
+                    const colorClass = data.status === 'Safe' ? 'border-green-400 text-green-300 bg-green-900/50' : 'border-yellow-400 text-yellow-300 bg-yellow-900/50';
+                    container.innerHTML = `<div class="${colorClass} border-l-4 p-4 rounded-lg"><p class="font-bold">${data.status}</p><p>${data.message}</p></div>`;
+                } else {
+                    container.innerHTML = `<p>Could not load water quality data.</p>`;
+                }
+            } catch (error) {
+                console.error(error);
+                container.innerHTML = `<p>Error loading data.</p>`;
+            }
+        }
+        
+        async function loadNewsFeed() {
+            const container = document.getElementById('news-feed-container');
+            if (!container) return;
+            try {
+                const response = await fetch(`${API_BASE_URL}/news`);
+                const data = await response.json();
+                if (data.success) {
+                    container.innerHTML = data.news.map(item => {
+                        const labelClass = item.label === 'Verified' ? 'text-green-300 bg-green-900/50' : 'text-red-300 bg-red-900/50';
+                        const opacityClass = item.label === 'Verified' ? '' : 'opacity-70';
+                        return `
+                            <div class="border border-slate-700 p-4 rounded-lg ${opacityClass}">
+                                <div class="flex items-center mb-2">
+                                    <span class="text-sm font-bold py-1 px-3 rounded-full mr-3 ${labelClass}">${item.label === 'Verified' ? '✔' : '⚠'} ${item.label}</span>
+                                    <h3 class="font-semibold text-slate-200">${item.title}</h3>
+                                </div>
+                                <p class="text-slate-400 text-sm">Source: ${item.source}</p>
+                            </div>`;
+                    }).join('');
+                } else {
+                        container.innerHTML = `<p>Could not load news.</p>`
+                }
+            } catch (error) {
+                console.error(error);
+                container.innerHTML = `<p>Error loading news.</p>`
+            }
+        }
+
+        // --- HTML TEMPLATES FOR DASHBOARDS (FULL VERSIONS RESTORED) ---
+        function getCitizenDashboardSections() {
+            return `
+                <section id="citizenHome" class="dashboard-section"><h2 class="text-3xl font-bold mb-6 text-slate-100">Home</h2><div class="grid grid-cols-1 lg:grid-cols-2 gap-8"><div class="card-border-wrap"><div class="card-bg p-6 h-full"><h3 class="text-xl font-bold mb-4 text-slate-100">Water Quality Status</h3><div id="water-quality-status"><p>Loading prediction...</p></div></div></div><div class="card-border-wrap"><div class="card-bg p-6 h-full"><h3 class="text-xl font-bold mb-4 text-slate-100">Outbreak Alerts</h3><div class="space-y-3"><div class="bg-red-900/50 text-red-300 p-3 rounded-lg text-sm">High risk of Diarrhea outbreak. Avoid street food.</div><div class="bg-yellow-900/50 text-yellow-300 p-3 rounded-lg text-sm">Increased cases of Typhoid in neighboring district.</div></div></div></div></div></section>
+                <section id="citizenReporter" class="dashboard-section"><button onclick="showDashboardSection('citizen', 'citizenHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">Symptom Reporter</h2><div class="card-border-wrap max-w-2xl mx-auto"><div class="card-bg p-6"><h3 class="text-xl font-bold mb-4 text-slate-100">Symptom-Based Chatbot</h3><div id="symptomChatBox" class="h-80 overflow-y-auto bg-slate-900/50 p-4 rounded-lg mb-4 space-y-4"><div class="flex justify-start"><div style="background-color: var(--bg-card); color: var(--text-primary); border-radius: 1.5rem 1.5rem 1.5rem 0.25rem;" class="p-3 max-w-xs">Hello! How are you feeling today? Please describe your symptoms.</div></div></div><form id="symptomChatForm" class="flex gap-2"><input id="symptomInput" type="text" class="flex-grow px-4 py-2 rounded-full" placeholder="Type your symptoms..."><button type="submit" class="p-3 rounded-full"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-send-horizontal"><path d="m3 3 3 9-3 9 19-9Z"/><path d="M6 12h16"/></svg></button></form></div></div></section>
+                <section id="citizenMap" class="dashboard-section"><button onclick="showDashboardSection('citizen', 'citizenHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">Outbreak Map</h2><div class="card-border-wrap"><div class="card-bg p-6"><div id="citizenMapContainer" class="hotspotMap z-0"></div></div></div></section>
+                <section id="citizenIncidentReport" class="dashboard-section"><button onclick="showDashboardSection('citizen', 'citizenHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">Report an Incident</h2><div class="card-border-wrap max-w-2xl mx-auto"><div class="card-bg p-6"><form class="space-y-4"><div><label class="block text-sm font-medium text-slate-300">Location</label><input type="text" placeholder="e.g., Near village well" class="mt-1 block w-full"></div><div><label class="block text-sm font-medium text-slate-300">Description</label><textarea rows="3" placeholder="Describe what you see..." class="mt-1 block w-full"></textarea></div><div><label class="block text-sm font-medium text-slate-300">Upload Photo/Video</label><input type="file" class="mt-1 block w-full text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-slate-700 file:text-slate-300 hover:file:bg-slate-600 cursor-pointer"></div><div class="text-right pt-2"><button type="submit" class="py-2 px-4">Submit Report</button></div></form></div></div></section>
+                <section id="citizenNews" class="dashboard-section"><button onclick="showDashboardSection('citizen', 'citizenHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">Health News Feed</h2><div class="card-border-wrap"><div class="card-bg p-6"><div class="space-y-4" id="news-feed-container"><p>Loading news...</p></div></div></div></section>
+                <section id="citizenGuidance" class="dashboard-section"><button onclick="showDashboardSection('citizen', 'citizenHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">Awareness & Guidance</h2><div class="card-border-wrap"><div class="card-bg p-6"><h3 class="text-xl font-bold mb-4 text-slate-100">Preventive Measures</h3><div class="space-y-4"><div class="border border-slate-700 p-4 rounded-lg"><h4>Boil Drinking Water</h4><p class="text-sm text-slate-400">Always boil water for at least 1 minute before drinking.</p></div><div class="border border-slate-700 p-4 rounded-lg"><h4>Wash Hands Frequently</h4><p class="text-sm text-slate-400">Use soap and water, especially before eating.</p></div></div></div></div></section>
+                <section id="citizenProfile" class="dashboard-section"><button onclick="showDashboardSection('citizen', 'citizenHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">My Profile</h2><div class="card-border-wrap w-full max-w-2xl mx-auto"><div class="card-bg p-6"><form class="space-y-4"><div><label class="block text-sm font-medium text-slate-300">Full Name</label><input type="text" value="Anjali Kumar" class="mt-1 block w-full" readonly></div><div><label class="block text-sm font-medium text-slate-300">Phone Number</label><input type="text" value="+911234567890" class="mt-1 block w-full" readonly></div><div class="text-right pt-2"><button type="button" class="py-2 px-4">Edit Profile</button></div></form></div></div></section>
+                <section id="citizenSettings" class="dashboard-section"><button onclick="showDashboardSection('citizen', 'citizenHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">Settings</h2><div class="card-border-wrap w-full max-w-2xl mx-auto"><div class="card-bg p-6"><div class="space-y-8"><div><h3 class="font-semibold text-slate-200 text-lg">Notification Preferences</h3><div class="mt-2 space-y-2"><label class="flex items-center"><input type="checkbox" class="h-4 w-4 rounded" checked><span class="ml-2 text-slate-300">Outbreak Alerts via App</span></label><label class="flex items-center"><input type="checkbox" class="h-4 w-4 rounded"><span class="ml-2 text-slate-300">Water Quality Alerts via SMS</span></label></div></div><div class="border-t border-slate-700 pt-6"><h3 class="font-semibold text-slate-200 text-lg">Language</h3><select class="mt-2 block w-full"><option selected>English</option><option>हिन्दी (Hindi)</option></select></div><div class="border-t border-slate-700 pt-6"><h3 class="font-semibold text-slate-200 text-lg">Data & Privacy</h3><div class="mt-2 flex flex-col sm:flex-row gap-2"><button class="w-full sm:w-auto text-sm border border-slate-600 py-2 px-4 rounded-lg hover:bg-slate-700">Download My Data</button><button class="w-full sm:w-auto text-sm border border-red-500 text-red-400 py-2 px-4 rounded-lg hover:bg-red-900/50">Delete My Account</button></div></div><div class="text-right border-t border-slate-700 pt-6"><button type="button" class="py-2 px-4">Save All Settings</button></div></div></div></div></section>
+            `;
+        }
+
+        function getAuthorityDashboardSections(){ return `
+                <section id="authorityHome" class="dashboard-section"><h2 class="text-3xl font-bold mb-6 text-slate-100">Dashboard</h2><div class="card-border-wrap"><div class="card-bg border-l-4 border-red-500 p-6"><h3 class="text-xl font-bold mb-4 text-red-400">High-Priority Alerts</h3><div class="space-y-4"><div class="text-red-400"><p class="font-bold">Anomaly Detected: Vomiting Cases</p><p class="text-sm text-red-300">Unusual 300% spike in vomiting reports in District B.</p></div><div class="text-yellow-400 mt-4 border-t border-red-900/50 pt-4"><p class="font-bold">Prediction: High Cholera Risk</p><p class="text-sm text-yellow-300">Model predicts 85% outbreak probability in Block A.</p></div></div></div></div></section>
+                <section id="authorityAnalytics" class="dashboard-section"><button onclick="showDashboardSection('authority', 'authorityHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">Outbreak Analytics</h2><div class="card-border-wrap"><div class="card-bg p-6"><div class="relative h-96 w-full"><canvas id="outbreakChart"></canvas></div></div></div></section>
+                <section id="authorityPredictions" class="dashboard-section"><button onclick="showDashboardSection('authority', 'authorityHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">Advanced AI Predictions</h2><div class="grid grid-cols-1 md:grid-cols-2 gap-6"><div class="card-border-wrap"><div class="card-bg p-6"><h3 class="text-lg font-bold text-slate-200">7-Day Cholera Forecast</h3><p class="text-red-400 font-bold text-3xl">85% <span class="text-base font-normal text-slate-300">Risk in Block A</span></p></div></div><div class="card-border-wrap"><div class="card-bg p-6"><h3 class="text-lg font-bold text-slate-200">Typhoid Vector Analysis</h3><p class="text-yellow-400 font-bold text-3xl">Medium <span class="text-base font-normal text-slate-300">Risk</span></p></div></div></div></section>
+                <section id="authorityMap" class="dashboard-section"><button onclick="showDashboardSection('authority', 'authorityHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">Hotspot Map</h2><div class="card-border-wrap"><div class="card-bg p-6"><div id="authorityMapContainer" class="hotspotMap z-0"></div></div></div></section>
+                <section id="authorityAlerts" class="dashboard-section"><button onclick="showDashboardSection('authority', 'authorityHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">Alert Management</h2><div class="card-border-wrap"><div class="card-bg p-6"><h3 class="text-xl font-bold mb-4 text-slate-200">Create New Alert</h3><form class="space-y-3 mb-6"><input type="text" placeholder="Alert Title..." class="w-full"><textarea placeholder="Alert Message..." class="w-full"></textarea><button type="button" class="px-4 py-2">Send Alert</button></form><h3 class="text-xl font-bold mb-4 text-slate-200">Alert History</h3><p class="text-sm p-3 bg-slate-800 rounded-lg text-slate-300">"High risk of Diarrhea outbreak..." - Sent 2 days ago</p></div></div></section>
+                <section id="authorityReports" class="dashboard-section"><button onclick="showDashboardSection('authority', 'authorityHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">Citizen Reports</h2><div class="card-border-wrap"><div class="card-bg p-6"><div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-900/50 text-slate-300"><tr><th class="p-3">Symptom Group</th><th class="p-3">Location</th><th class="p-3">Count</th><th class="p-3">Actions</th></tr></thead><tbody class="text-slate-200"><tr class="border-b border-slate-700"><td class="p-3">Diarrhea & Vomiting</td><td class="p-3">Block A</td><td class="p-3">47</td><td class="p-3"><button onclick="showModal('<h3 class=\\'text-xl font-bold text-slate-100 mb-4\\'>Report Details</h3><img src=\\'https://placehold.co/600x400/0f172a/94a3b8?text=Contaminated+Well\\' class=\\'rounded-lg mb-4\\'><p><strong>Status:</strong> <span class=\\'text-yellow-400\\'>Pending</span></p><button class=\\'mt-4 bg-red-600 text-white px-3 py-1 rounded-lg text-sm\\' onclick=\\'closeModal()\\'>Close</button>')" class="text-yellow-400 font-semibold">View</button></td></tr><tr class="border-b border-slate-700"><td class="p-3">Fever & Headache</td><td class="p-3">District C</td><td class="p-3">21</td><td class="p-3"><button class="text-yellow-400 font-semibold">View</button></td></tr></tbody></table></div></div></div></section>
+                <section id="authorityUpload" class="dashboard-section"><button onclick="showDashboardSection('authority', 'authorityHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">Data Upload</h2><div class="card-border-wrap"><div class="card-bg p-6"><h3 class="text-xl font-bold mb-4 text-slate-200">Water Quality Prediction</h3><div class="mb-4"><label class="block text-slate-300 font-semibold mb-2">Upload Water Test Results (.csv)</label><input type="file" id="waterTestFile" class="text-sm file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:font-semibold file:bg-slate-700 file:text-slate-300 hover:file:bg-slate-600 cursor-pointer"/></div><div class="bg-red-900/50 border-l-4 border-red-500 text-red-300 p-4 rounded-md"><p class="font-bold">Prediction: Unsafe, Cholera-Prone</p></div></div></div></section>
+                <section id="authorityReporting" class="dashboard-section"><button onclick="showDashboardSection('authority', 'authorityHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">Reporting</h2><div class="card-border-wrap"><div class="card-bg p-6"><h3 class="text-xl font-bold mb-4 text-slate-200">Generate Report</h3><p class="text-sm text-slate-400 mb-4">Export summarized data for official use.</p><button type="button" class="px-4 py-2">Generate PDF Report</button></div></div></section>
+                <section id="authorityProfile" class="dashboard-section"><button onclick="showDashboardSection('authority', 'authorityHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">My Profile</h2><div class="card-border-wrap w-full max-w-2xl mx-auto"><div class="card-bg p-6"><form class="space-y-4"><div><label class="block text-sm font-medium text-slate-300">Full Name</label><input type="text" value="Dr. Ramesh Gupta" class="mt-1 block w-full" readonly></div><div><label class="block text-sm font-medium text-slate-300">Authority ID</label><input type="text" value="MOH-123" class="mt-1 block w-full" readonly></div><div class="text-right pt-2"><button type="button" class="py-2 px-4">Edit Profile</button></div></form></div></div></section>
+                <section id="authoritySettings" class="dashboard-section"><button onclick="showDashboardSection('authority', 'authorityHome')" class="flex items-center text-sm text-slate-400 hover:text-white mb-4 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1"><path d="m15 18-6-6 6-6"/></svg>Back to Dashboard</button><h2 class="text-3xl font-bold mb-6 text-slate-100">Settings</h2><div class="card-border-wrap w-full max-w-2xl mx-auto"><div class="card-bg p-6"><div class="space-y-8"><div><h3 class="font-semibold text-lg text-slate-200">Alert Threshold</h3><label class="block text-sm text-slate-300">Notify for risks above: <span id="rangeValue" class="font-bold text-yellow-400">75%</span></label><input id="risk-range" oninput="document.getElementById('rangeValue').innerText = this.value + '%'" type="range" min="50" max="95" value="75" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer"></div><div class="text-right border-t border-slate-700 pt-6"><button type="button" class="py-2 px-4">Save Settings</button></div></div></div></div></section>
+            `;
+        }
+
+        // UPDATED AND EXPANDED ADMIN DASHBOARD SECTIONS
+        function getAdminDashboardSections(){ 
+            return `
+                <section id="adminHome" class="dashboard-section"><h2 class="text-3xl font-bold mb-6 text-slate-100">System Health</h2><div class="grid grid-cols-1 md:grid-cols-3 gap-6"><div class="card-border-wrap"><div class="card-bg p-4"><h3 class="font-semibold text-slate-300">API Status</h3><p class="text-2xl font-bold text-green-400">Operational</p></div></div><div class="card-border-wrap"><div class="card-bg p-4"><h3 class="font-semibold text-slate-300">Active Users</h3><p class="text-2xl font-bold text-cyan-400">1,492</p></div></div><div class="card-border-wrap"><div class="card-bg p-4"><h3 class="font-semibold text-slate-300">DB Latency</h3><p class="text-2xl font-bold text-green-400">12ms</p></div></div></div></section>
+                <section id="adminUsers" class="dashboard-section"><h2 class="text-3xl font-bold mb-6 text-slate-100">User Management</h2><div class="card-border-wrap"><div class="card-bg p-6"><table class="w-full text-left text-sm"><thead class="bg-slate-900/50 text-slate-300"><tr><th class="p-3">User ID</th><th class="p-3">Role</th><th class="p-3">Status</th><th class="p-3">Actions</th></tr></thead><tbody><tr class="border-b border-slate-700"><td class="p-3">auth-moh-123</td><td>Authority</td><td class="text-green-400 p-3">Active</td><td class="p-3"><button class="text-red-400 font-semibold">Remove</button></td></tr><tr class="border-b border-slate-700"><td class="p-3">citizen-987654</td><td>Citizen</td><td class="text-green-400 p-3">Active</td><td class="p-3"><button class="text-red-400 font-semibold">Remove</button></td></tr></tbody></table></div></div></section>
+                <section id="adminRequests" class="dashboard-section"><h2 class="text-3xl font-bold mb-6 text-slate-100">Registration Requests</h2><div class="card-border-wrap"><div class="card-bg p-6"><table class="w-full text-left text-sm"><thead class="bg-slate-900/50 text-slate-300"><tr><th class="p-3">User</th><th class="p-3">Role</th><th class="p-3">Actions</th></tr></thead><tbody><tr class="border-b border-slate-700"><td class="p-3">Dr. Jane Doe</td><td>Authority</td><td class="p-3 space-x-2"><button class="text-green-400 font-semibold">Approve</button><button class="text-red-400 font-semibold">Deny</button></td></tr></tbody></table></div></div></section>
+                <section id="adminContent" class="dashboard-section"><h2 class="text-3xl font-bold mb-6 text-slate-100">Content Moderation</h2><div class="card-border-wrap"><div class="card-bg p-6"><h3 class="text-xl font-bold mb-4 text-slate-200">Moderation Queue</h3><table class="w-full text-left text-sm"><thead class="bg-slate-900/50 text-slate-300"><tr><th class="p-3">Content Snippet</th><th class="p-3">Type</th><th class="p-3">Submitted By</th><th class="p-3">Timestamp</th><th class="p-3">Actions</th></tr></thead><tbody><tr class="border-b border-slate-700"><td class="p-3">"Drinking coconut water..."</td><td>News</td><td>user-123</td><td>2h ago</td><td class="p-3 space-x-2"><button class="text-green-400 font-semibold">Approve</button><button class="text-red-400 font-semibold">Reject</button></td></tr><tr class="border-b border-slate-700"><td class="p-3">"How to purify well water..."</td><td>Guidance</td><td>authority-moh-456</td><td>5h ago</td><td class="p-3 space-x-2"><button class="text-green-400 font-semibold">Approve</button><button class="text-red-400 font-semibold">Reject</button></td></tr></tbody></table></div></div></section>
+                <section id="adminSubmissions" class="dashboard-section"><h2 class="text-3xl font-bold mb-6 text-slate-100">Citizen Submissions</h2><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"><div class="card-border-wrap"><div class="card-bg p-3"><img src="https://placehold.co/600x400/1E202B/e2e8f0?text=Leaking+Pipe" alt="Citizen Submission" class="rounded-md mb-2"><p class="text-sm text-slate-300">"Water pipe leaking near market."</p><div class="flex gap-2 mt-2"><button class="text-green-400 text-xs font-semibold">Verify</button><button class="text-red-400 text-xs font-semibold">Reject</button></div></div></div><div class="card-border-wrap"><div class="card-bg p-3"><img src="https://placehold.co/600x400/1E202B/e2e8f0?text=Cloudy+Water" alt="Citizen Submission" class="rounded-md mb-2"><p class="text-sm text-slate-300">"Water from tap looks cloudy."</p><div class="flex gap-2 mt-2"><button class="text-green-400 text-xs font-semibold">Verify</button><button class="text-red-400 text-xs font-semibold">Reject</button></div></div></div></div></section>
+                <section id="adminGovData" class="dashboard-section"><h2 class="text-3xl font-bold mb-6 text-slate-100">Government Data Feed</h2><div class="card-border-wrap"><div class="card-bg p-6"><h3 class="text-xl font-bold mb-4 text-slate-200">Data Upload</h3><form class="space-y-3 mb-6 border-b border-slate-700 pb-6"><select class="w-full"><option>Select Data Source</option><option>State Water Board</option><option>District Health Office</option></select><input type="file" class="w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:font-semibold file:bg-slate-700 file:text-slate-300 hover:file:bg-slate-600 cursor-pointer"/><button type="button" class="px-4 py-2">Upload and Process</button></form><h3 class="text-xl font-bold mb-4 text-slate-200">Recent Feeds</h3><table class="w-full text-left text-sm"><thead class="bg-slate-900/50 text-slate-300"><tr><th class="p-3">Source</th><th class="p-3">Data Type</th><th class="p-3">Status</th><th class="p-3">Timestamp</th></tr></thead><tbody><tr class="border-b border-slate-700"><td class="p-3">District Health Office</td><td class="p-3">Hospital Admits</td><td class="text-green-400 p-3">Processed</td><td>2 hours ago</td></tr><tr class="border-b border-slate-700"><td class="p-3">State Water Board</td><td class="p-3">Water Test Results</td><td class="text-yellow-400 p-3">Pending</td><td>8 hours ago</td></tr></tbody></table></div></div></section>
+                <section id="adminModels" class="dashboard-section"><h2 class="text-3xl font-bold mb-6 text-slate-100">AI/ML Model Control</h2><div class="card-border-wrap"><div class="card-bg p-6"><div class="space-y-4"><div class="bg-slate-900/50 p-4 rounded-lg"><p class="font-semibold text-slate-300">Outbreak Prediction</p><p class="text-sm">Accuracy: <span class="font-bold text-green-400">94.2%</span></p></div><div class="bg-slate-900/50 p-4 rounded-lg"><p class="font-semibold text-slate-300">Fake News Filter</p><p class="text-sm">Accuracy: <span class="font-bold text-green-400">89.7%</span></p></div></div><button type="button" class="w-full mt-6 py-2 px-4">Retrain All Models</button></div></div></section>
+                <section id="adminProfile" class="dashboard-section"><h2 class="text-3xl font-bold mb-6 text-slate-100">My Profile</h2><div class="card-border-wrap w-full max-w-2xl mx-auto"><div class="card-bg p-6"><form class="space-y-4"><div><label class="text-slate-300">Full Name</label><input type="text" value="System Manager" class="mt-1 block w-full" readonly></div><div><label class="text-slate-300">Admin ID</label><input type="text" value="admin" class="mt-1 block w-full" readonly></div><div class="text-right pt-2"><button type="button" class="py-2 px-4">Edit Profile</button></div></form></div></div></section>
+                <section id="adminSettings" class="dashboard-section"><h2 class="text-3xl font-bold mb-6 text-slate-100">Settings</h2><div class="card-border-wrap w-full max-w-2xl mx-auto"><div class="card-bg p-6"><div class="space-y-8"><div><h3 class="font-semibold text-lg text-slate-200">System Maintenance</h3><label class="flex items-center mt-2"><input type="checkbox" class="h-4 w-4 rounded"><span class="ml-2 text-slate-300">Enable Maintenance Mode</span></label><p class="text-sm text-slate-500 mt-1">This will temporarily make the citizen-facing app unavailable.</p></div><div class="border-t border-slate-700 pt-6"><h3 class="font-semibold text-lg text-slate-200">Security</h3><div class="mt-2"><button class="border border-slate-600 py-2 px-4 rounded-lg hover:bg-slate-700 text-sm">Enable Two-Factor Authentication</button></div></div><div class="border-t border-slate-700 pt-6"><h3 class="font-semibold text-lg text-slate-200">API Management</h3><div class="mt-2 flex"><input type="text" readonly value="**********" class="rounded-l-lg p-2 text-sm w-2/3"><button class="bg-slate-700 text-sm py-2 px-4 rounded-r-lg hover:bg-slate-600">Regenerate Key</button></div></div><div class="border-t border-slate-700 pt-6"><h3 class="font-semibold text-lg text-slate-200">Audit Logs</h3><div class="mt-2 max-h-48 overflow-y-auto border border-slate-700 rounded-lg p-2 text-xs font-mono bg-slate-900"><p class="text-slate-400">> [AUTH] Admin 'admin' logged in.</p><p class="text-slate-400">> [CONTENT] Authority 'MOH-123' sent an alert.</p></div></div><div class="text-right border-t border-slate-700 pt-6"><button type="button" class="py-2 px-4">Save Settings</button></div></div></div></div></section>
+            `;
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            const initialPage = document.getElementById(activePageId);
+            if(initialPage) {
+                initialPage.classList.remove('hidden');
+                initialPage.classList.add('is-active');
+            }
+        });
+    </script>
+</body>
+</html>
